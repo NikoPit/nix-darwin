@@ -124,6 +124,7 @@ in {
   tests.services-activate-system-changed-label-prefix = makeTest ./tests/services-activate-system-changed-label-prefix.nix;
   tests.services-buildkite-agent = makeTest ./tests/services-buildkite-agent.nix;
   tests.services-github-runners = makeTest ./tests/services-github-runners.nix;
+  tests.services-hammerspoon = makeTest ./tests/services-hammerspoon.nix;
   tests.services-lorri = makeTest ./tests/services-lorri.nix;
   tests.services-mihomo = makeTest ./tests/services-mihomo.nix;
   tests.services-nix-daemon = makeTest ./tests/services-nix-daemon.nix;
