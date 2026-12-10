@@ -9,16 +9,23 @@ with lib;
 
 let
   cfg = config.services.yabai;
+  yabaiBin = "${cfg.package}/bin/yabai";
+
+  hasConfig = cfg.enableScriptingAddition || cfg.config != { } || cfg.extraConfig != "";
 
   toYabaiConfig =
     opts: concatStringsSep "\n" (mapAttrsToList (p: v: "yabai -m config ${p} ${toString v}") opts);
 
-  configFile =
-    mkIf (cfg.config != { } || cfg.extraConfig != "")
-      "${pkgs.writeScript "yabairc" (
-        (if (cfg.config != { }) then "${toYabaiConfig cfg.config}" else "")
-        + optionalString (cfg.extraConfig != "") ("\n" + cfg.extraConfig + "\n")
-      )}";
+  configFile = mkIf hasConfig "${pkgs.writeScript "yabairc" (
+    concatLines (
+      optionals cfg.enableScriptingAddition [
+        "yabai -m signal --add event=dock_did_restart action=\"sudo ${yabaiBin} --load-sa\""
+        "sudo ${yabaiBin} --load-sa"
+      ]
+      ++ optional (cfg.config != { }) (toYabaiConfig cfg.config)
+      ++ optional (cfg.extraConfig != "") cfg.extraConfig
+    )
+  )}";
 in
 
 {
@@ -81,9 +88,9 @@ in
 
       launchd.user.agents.yabai = {
         serviceConfig.ProgramArguments = [
-          "${cfg.package}/bin/yabai"
+          yabaiBin
         ]
-        ++ optionals (cfg.config != { } || cfg.extraConfig != "") [
+        ++ optionals hasConfig [
           "-c"
           configFile
         ];
@@ -101,13 +108,13 @@ in
     # TODO: [@cmacrae] Handle removal of yabai scripting additions
     (mkIf (cfg.enableScriptingAddition) {
       launchd.daemons.yabai-sa = {
-        script = "${cfg.package}/bin/yabai --load-sa";
+        script = "${yabaiBin} --load-sa";
         serviceConfig.RunAtLoad = true;
         serviceConfig.KeepAlive.SuccessfulExit = false;
       };
 
       environment.etc."sudoers.d/yabai".source = pkgs.runCommand "sudoers-yabai" { } ''
-        YABAI_BIN="${cfg.package}/bin/yabai"
+        YABAI_BIN="${yabaiBin}"
         SHASUM=$(sha256sum "$YABAI_BIN" | cut -d' ' -f1)
         cat <<EOF >"$out"
         %admin ALL=(root) NOPASSWD: sha256:$SHASUM $YABAI_BIN --load-sa
